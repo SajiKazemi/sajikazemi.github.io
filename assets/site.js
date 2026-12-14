@@ -1,191 +1,108 @@
-// Shared UI helpers: segmented control, disclosure rows, scroll reveal.
+// Shared helpers for both pages.
 document.documentElement.classList.add("js");
 
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FINE = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 const ICON = {
-  chevron: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  arrow: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  left: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 4L6 8l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  right: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  external: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3h7v7M13 3L4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  copy: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V4a1 1 0 00-1-1H4a1 1 0 00-1 1v6a1 1 0 001 1h1" stroke="currentColor" stroke-width="1.5"/></svg>',
-  check: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  search: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  arrow: '<svg class="nudge" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>',
+  right: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>',
+  left: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>',
+  down: '<svg class="nudge-down" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v10M4 9l4 4 4-4M3 14.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>',
+  close: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5"/></svg>',
 };
 
 function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-/**
- * Segmented control. The highlighted state lives on a cloned overlay
- * clipped to the active item, so the colour change is one continuous move.
- */
-function createSeg(root, labels, { initial = -1, onChange, ariaLabel } = {}) {
-  root.classList.add("seg");
-  const list = document.createElement("div");
-  list.className = "seg-list";
-  list.setAttribute("role", "tablist");
-  if (ariaLabel) list.setAttribute("aria-label", ariaLabel);
-  const overlay = document.createElement("div");
-  overlay.className = "seg-list seg-overlay";
-  overlay.setAttribute("aria-hidden", "true");
-
-  const buttons = labels.map((label, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "seg-btn";
-    b.setAttribute("role", "tab");
-    b.setAttribute("aria-selected", "false");
-    b.textContent = label;
-    b.addEventListener("click", () => select(i));
-    list.appendChild(b);
-    const ghost = document.createElement("span");
-    ghost.className = "seg-btn";
-    ghost.textContent = label;
-    overlay.appendChild(ghost);
-    return b;
-  });
-
-  // Arrow keys move between tabs. Keyboard actions do not animate.
-  list.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const cur = Math.max(0, buttons.indexOf(document.activeElement));
-    const next = (cur + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
-    buttons[next].focus();
-    select(next, { instant: true });
-    e.preventDefault();
-  });
-
-  root.append(list, overlay);
-  let active = -1;
-
-  function place(instant) {
-    if (active < 0) return;
-    const b = buttons[active];
-    const W = list.offsetWidth;
-    const H = list.offsetHeight;
-    const t = b.offsetTop;
-    const l = b.offsetLeft;
-    const r = W - (l + b.offsetWidth);
-    const btm = H - (t + b.offsetHeight);
-    if (instant) overlay.style.transition = "none";
-    overlay.style.clipPath = `inset(${t}px ${r}px ${btm}px ${l}px round 8px)`;
-    if (instant) {
-      overlay.offsetWidth; // commit before restoring the transition
-      overlay.style.transition = "";
-    }
-    overlay.setAttribute("data-ready", "");
-  }
-
-  function select(i, { instant = false, silent = false } = {}) {
-    const first = active < 0;
-    if (i === active) return;
-    active = i;
-    buttons.forEach((b, j) => {
-      b.setAttribute("aria-selected", String(j === i));
-      b.tabIndex = j === i || (i < 0 && j === 0) ? 0 : -1;
-    });
-    place(instant || first);
-    if (!silent && onChange) onChange(i, { instant });
-  }
-
-  buttons.forEach((b, j) => (b.tabIndex = j === 0 ? 0 : -1));
-  if (initial >= 0) select(initial, { instant: true, silent: true });
-
-  let raf;
-  window.addEventListener("resize", () => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => place(true));
-  });
-  if (document.fonts) document.fonts.ready.then(() => place(true));
-
-  return { select, get active() { return active; } };
+function pad2(n) {
+  return String(n).padStart(2, "0");
 }
 
-/**
- * Swap content inside a panel with a short blur crossfade.
- * Rapid calls cancel the stale swap so the panel never shows old content.
- */
+/** Swap content with a short blur crossfade. Instant for keyboard or reduced motion. */
 function swapContent(el, render, { instant = false } = {}) {
-  clearTimeout(el._swapTimer);
-  if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (instant || REDUCED) {
     render();
-    el.dataset.state = "in";
+    el.removeAttribute("data-state");
     return;
   }
-  el.dataset.state = "out";
-  el._swapTimer = setTimeout(() => {
+  clearTimeout(el._swapT);
+  el.setAttribute("data-state", "out");
+  el._swapT = setTimeout(() => {
     render();
-    requestAnimationFrame(() => (el.dataset.state = "in"));
-  }, 150);
+    requestAnimationFrame(() => el.removeAttribute("data-state"));
+  }, 170);
 }
 
-/** Disclosure row markup. `body` is trusted HTML built by the caller. */
-function discHTML({ id, meta, title, sub, tag, body, indent }) {
-  return `
-    <div class="disc" data-open="false">
-      <button class="disc-trigger" type="button" aria-expanded="false" aria-controls="${id}">
-        ${meta != null ? `<span class="disc-meta">${esc(meta)}</span>` : ""}
-        <span class="disc-title">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
-        ${tag ? `<span class="disc-tag">${esc(tag)}</span>` : ""}
-        <span class="disc-chev">${ICON.chevron}</span>
-      </button>
-      <div class="disc-panel" id="${id}" role="region">
-        <div class="disc-inner"><div class="disc-body${indent ? " indent" : ""}">${body}</div></div>
-      </div>
-    </div>`;
-}
-
-function bindDiscs(container, { single = false } = {}) {
+/** Disclosure rows: .row > .row-trigger + .row-panel. */
+function bindRows(container, { single = false } = {}) {
   container.addEventListener("click", (e) => {
-    const trigger = e.target.closest(".disc-trigger");
+    const trigger = e.target.closest(".row-trigger");
     if (!trigger || !container.contains(trigger)) return;
-    const disc = trigger.parentElement;
-    const open = disc.dataset.open !== "true";
+    const row = trigger.closest(".row");
+    const open = row.dataset.open !== "true";
     if (single && open) {
-      container.querySelectorAll('.disc[data-open="true"]').forEach((d) => {
-        d.dataset.open = "false";
-        d.querySelector(".disc-trigger").setAttribute("aria-expanded", "false");
+      container.querySelectorAll('.row[data-open="true"]').forEach((r) => {
+        if (r !== row) setRow(r, false);
       });
     }
-    disc.dataset.open = String(open);
-    trigger.setAttribute("aria-expanded", String(open));
+    setRow(row, open);
   });
 }
+function setRow(row, open) {
+  row.dataset.open = String(open);
+  row.querySelector(".row-trigger").setAttribute("aria-expanded", String(open));
+}
+function rowHTML({ id, lead, title, body }) {
+  return `<div class="row" data-open="false">
+    <button class="row-trigger" type="button" aria-expanded="false" aria-controls="${id}">
+      <span class="mono-sm">${lead}</span><span class="q">${title}</span><span class="row-plus" aria-hidden="true"></span>
+    </button>
+    <div class="row-panel" id="${id}"><div class="row-inner"><div class="row-body">${body}</div></div></div>
+  </div>`;
+}
 
-/** Reveal sections once as they scroll into view. */
-function initReveal() {
-  const els = document.querySelectorAll(".reveal");
+/** Reveal-on-scroll. Elements fade up once. */
+function initReveal(root = document) {
+  const els = root.querySelectorAll(".reveal:not([data-in])");
   if (!("IntersectionObserver" in window)) {
     els.forEach((el) => el.setAttribute("data-in", ""));
     return;
   }
   const io = new IntersectionObserver(
     (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.setAttribute("data-in", "");
-          io.unobserve(entry.target);
-        }
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        en.target.setAttribute("data-in", "");
+        io.unobserve(en.target);
       });
     },
-    { rootMargin: "0px 0px -80px 0px" }
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
   );
   els.forEach((el) => io.observe(el));
 }
 
-/** "Copy email" button that morphs into a confirmation. */
+/** Copy-to-clipboard with a label morph. */
 function initCopy(btn, text) {
-  let timer;
+  if (!btn) return;
   btn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      window.location.href = `mailto:${text}`;
+      window.location.href = "mailto:" + text;
       return;
     }
     btn.setAttribute("data-copied", "");
-    clearTimeout(timer);
-    timer = setTimeout(() => btn.removeAttribute("data-copied"), 1800);
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => btn.removeAttribute("data-copied"), 1800);
+  });
+}
+
+function fillSiteLinks() {
+  document.querySelectorAll("[data-link]").forEach((a) => {
+    const href = window.SITE[a.dataset.link];
+    if (href) a.href = href;
   });
 }
