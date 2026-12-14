@@ -194,7 +194,6 @@
       <span class="mono-sm be">BE · ${esc(p.be)}</span>
       <h3 class="title">${esc(p.name)}</h3>
       <p class="principle">${esc(p.principle)}</p>
-      <p>${esc(p.body)}</p>
       ${(() => { const d = DIMENSIONS.find((x) => x.label === p.name); return d ? `<p class="sig"><span class="mono-sm">Signature result</span>${esc(d.caseTitle)}. ${esc(d.caseBody)}</p>` : ""; })()}
       <div class="skills">${p.skills
         .map(
@@ -270,7 +269,6 @@
       </div>
       <h3 class="case-title title">${esc(c.title)}</h3>
       <p class="case-ctx">${esc(c.context)}</p>
-      <div class="case-tags">${c.pillars.map((p) => `<span class="tag">${PILLAR_NAME[p]}</span>`).join("")}${c.behavioral ? '<span class="tag be">Behavioral econ</span>' : ""}</div>
     </button>`;
   }).join("");
   const caseEls = [...casesEl.querySelectorAll(".case")];
@@ -439,7 +437,6 @@
         <h3 class="title">${esc(r.title)}</h3><span class="when mono-sm">${esc(r.date)}</span>
         ${r.org ? `<div class="org">${esc(r.org)}${r.location ? " · " + esc(r.location) : ""}</div>` : ""}
         <p>${esc(r.summary)}</p>
-        <div class="case-tags">${r.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
       </article>`
     )
     .join("");
